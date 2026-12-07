@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: estoquei
+  datasource:
+    url: jdbc:postgresql://localhost:5432/estoquei
+    username: estoquei
+    password: ${ESTOQUEI_DB_PASSWORD:estoquei-local}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+      fail-on-numbers-for-enums: true

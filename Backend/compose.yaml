@@ -1,0 +1,28 @@
+name: estoquei
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: estoquei
+      POSTGRES_USER: estoquei
+      POSTGRES_PASSWORD: ${ESTOQUEI_DB_PASSWORD:-estoquei-local}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "estoquei", "-d", "estoquei"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  api:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/estoquei
+      SPRING_DATASOURCE_USERNAME: estoquei
+      SPRING_DATASOURCE_PASSWORD: ${ESTOQUEI_DB_PASSWORD:-estoquei-local}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ESTOQUEI_PORT:-8080}:8080"
+volumes:
+  pgdata:

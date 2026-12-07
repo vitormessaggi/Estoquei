@@ -1,0 +1,113 @@
+#Requires -Version 7.0
+param([string]$BaseUrl = 'http://localhost:8080/api/v1')
+
+$ErrorActionPreference = 'Stop'
+$client = [Net.Http.HttpClient]::new()
+
+function Start-ApiRequest($Method, $Path, $Headers, $Body) {
+    $request = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::new($Method), "$BaseUrl$Path")
+    if ($Headers) {
+        $request.Headers.Authorization = [Net.Http.Headers.AuthenticationHeaderValue]::new('Basic', $Headers)
+    }
+    if ($null -ne $Body) {
+        $request.Content = [Net.Http.StringContent]::new(
+            ($Body | ConvertTo-Json -Compress), [Text.Encoding]::UTF8, 'application/json'
+        )
+    }
+
+    [pscustomobject]@{ Request = $request; Task = $client.SendAsync($request) }
+}
+
+function Receive-ApiResponse($Pending) {
+    try {
+        $response = $Pending.Task.GetAwaiter().GetResult()
+        try {
+            $content = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            $data = if ($content) { $content | ConvertFrom-Json }
+            [pscustomobject]@{ Status = [int]$response.StatusCode; Data = $data }
+        } finally {
+            $response.Dispose()
+        }
+    } finally {
+        $Pending.Request.Dispose()
+    }
+}
+
+function Invoke-ApiCheck($Method, $Path, $Headers, $Body, $ExpectedStatus, $ExpectedCode) {
+    $result = Receive-ApiResponse (Start-ApiRequest $Method $Path $Headers $Body)
+    if ($result.Status -ne $ExpectedStatus -or ($ExpectedCode -and $result.Data.code -ne $ExpectedCode)) {
+        throw "$Method $Path retornou HTTP $($result.Status) ($($result.Data.code)); esperado $ExpectedStatus ($ExpectedCode)."
+    }
+    $result.Data
+}
+
+try {
+    Invoke-ApiCheck GET '/produtos' $null $null 401 | Out-Null
+    $password = 'teste-local-estoquei'
+    $emailA = "loja-$([guid]::NewGuid().ToString('N'))@example.com"
+    $emailB = "loja-$([guid]::NewGuid().ToString('N'))@example.com"
+    $dataA = @{ email = $emailA; nomeLoja = 'Loja A'; senha = $password }
+    $lojaA = Invoke-ApiCheck POST '/contas' $null $dataA 201
+    Invoke-ApiCheck POST '/contas' $null $dataA 409 'EMAIL_DUPLICADO' | Out-Null
+    Invoke-ApiCheck POST '/contas' $null @{ email = $emailB; nomeLoja = 'Loja B'; senha = $password } 201 | Out-Null
+    $a = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("${emailA}:${password}"))
+    $b = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("${emailB}:${password}"))
+    if ((Invoke-ApiCheck GET '/contas/me' $a $null 200).id -ne $lojaA.id) {
+        throw 'A API retornou outra loja para a conta autenticada.'
+    }
+
+    $cadastro = @{ sku = 'cam-001'; nome = 'Camiseta'; estoqueMinimo = 5 }
+    $produto = Invoke-ApiCheck POST '/produtos' $a $cadastro 201
+    Invoke-ApiCheck POST '/produtos' $a $cadastro 409 'SKU_DUPLICADO' | Out-Null
+    if ((Invoke-ApiCheck GET '/produtos' $b $null 200).totalElements -ne 0) {
+        throw 'O catálogo de uma loja ficou visível para outra.'
+    }
+    Invoke-ApiCheck POST '/produtos' $b $cadastro 201 | Out-Null
+    $path = "/produtos/$($produto.id)"
+    $movements = "$path/movimentacoes"
+    Invoke-ApiCheck GET $path $b $null 404 | Out-Null
+    Invoke-ApiCheck GET $movements $b $null 404 | Out-Null
+    Invoke-ApiCheck PUT $path $a $cadastro 200 | Out-Null
+    Invoke-ApiCheck GET '/produtos?size=101' $a $null 400 'PAGINACAO_INVALIDA' | Out-Null
+
+    $entrada = @{ idOperacao = [guid]::NewGuid(); tipo = 'ENTRADA'; quantidade = 10; motivo = 'Compra' }
+    Invoke-ApiCheck POST $movements $b $entrada 404 | Out-Null
+    Invoke-ApiCheck POST $movements $a $entrada 201 | Out-Null
+    $replay = Invoke-ApiCheck POST $movements $a $entrada 200
+    if ($replay.saldoApos -ne 10) { throw 'O reenvio alterou o saldo original.' }
+    $alterada = $entrada.Clone()
+    $alterada.quantidade = 9
+    Invoke-ApiCheck POST $movements $a $alterada 409 'OPERACAO_REUTILIZADA' | Out-Null
+    $alterada.quantidade = 0
+    Invoke-ApiCheck POST $movements $a $alterada 400 'DADOS_INVALIDOS' | Out-Null
+    $alterada.quantidade = 1.5
+    Invoke-ApiCheck POST $movements $a $alterada 400 | Out-Null
+
+    $saida = @{ idOperacao = [guid]::NewGuid(); tipo = 'SAIDA'; quantidade = 7; motivo = 'Venda' }
+    $outraSaida = $saida.Clone()
+    $outraSaida.idOperacao = [guid]::NewGuid()
+    $first = Start-ApiRequest POST $movements $a $saida
+    $second = Start-ApiRequest POST $movements $a $outraSaida
+    $results = @((Receive-ApiResponse $first), (Receive-ApiResponse $second))
+    if (($results.Status | Sort-Object) -join ',' -ne '201,409' -or
+        ($results | Where-Object Status -eq 409).Data.code -ne 'SALDO_INSUFICIENTE') {
+        throw "Resultado inesperado para as duas baixas concorrentes: $($results.Status -join ', ')."
+    }
+
+    $saldoBaixo = Invoke-ApiCheck GET '/produtos?estoqueBaixo=true' $a $null 200
+    $historico = Invoke-ApiCheck GET $movements $a $null 200
+    if ($saldoBaixo.totalElements -ne 1 -or $saldoBaixo.items[0].saldo -ne 3 -or
+        $historico.totalElements -ne 2 -or $historico.items[0].saldoApos -ne 3) {
+        throw 'Saldo ou histórico divergente após as movimentações.'
+    }
+
+    Invoke-ApiCheck PUT "$path/status" $a @{ ativo = $false } 200 | Out-Null
+    Invoke-ApiCheck POST $movements $a @{ idOperacao = [guid]::NewGuid(); tipo = 'ENTRADA'; quantidade = 1; motivo = 'Compra' } 409 'PRODUTO_INATIVO' | Out-Null
+    if ((Invoke-ApiCheck GET '/produtos?ativo=false' $a $null 200).totalElements -ne 1) {
+        throw 'O produto inativo não apareceu no filtro.'
+    }
+    Invoke-ApiCheck PUT "$path/status" $a @{ ativo = $true } 200 | Out-Null
+    Write-Output 'API verificada com sucesso.'
+} finally {
+    $client.Dispose()
+}
