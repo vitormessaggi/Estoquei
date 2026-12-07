@@ -31,8 +31,16 @@ class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/produtos/operacao").hasRole("FUNCIONARIO")
                         .requestMatchers(HttpMethod.POST, "/api/v1/produtos/*/movimentacoes").hasAnyRole("DONO", "FUNCIONARIO")
                         .requestMatchers("/api/v1/produtos", "/api/v1/produtos/**").hasRole("DONO")
+                        .requestMatchers("/api/v1/equipe", "/api/v1/compras", "/api/v1/compras/**",
+                                "/api/v1/sugestoes/*/aprovar", "/api/v1/sugestoes/*/recusar").hasRole("DONO")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/sugestoes").hasRole("FUNCIONARIO")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/vendas").hasRole("DONO")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/vendas/indicadores").hasRole("DONO")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/sugestoes", "/api/v1/vendas").hasAnyRole("DONO","FUNCIONARIO")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/vendas/*/embalar").hasAnyRole("DONO","FUNCIONARIO")
                         .anyRequest().denyAll())
                 .httpBasic(Customizer.withDefaults())
+                .addFilterAfter(new StoreAccessFilter(), org.springframework.security.web.authentication.www.BasicAuthenticationFilter.class)
                 .build();
     }
 }

@@ -96,7 +96,7 @@ export function MovementDialog({ close, product, products, type, save, create })
         {active.map((item) => <option key={item.id} value={item.id}>{item.nome} · {item.sku}</option>)}
       </select>{current && <small>Saldo atual: {current.saldo.toLocaleString("pt-BR")} un.</small>}</label>
       <label>Quantidade<input name="quantidade" type="number" min="1" step="1" max={Number.MAX_SAFE_INTEGER} required /></label>
-      <label>Motivo<input name="motivo" maxLength={255} placeholder={kind === "ENTRADA" ? "Ex.: compra de fornecedor" : "Ex.: venda no balcão"} required /></label>
+      <label>Motivo<input name="motivo" maxLength={255} placeholder={kind === "ENTRADA" ? "Ex.: compra de fornecedor" : "Ex.: perda ou avaria"} required /></label>
     </ActionForm> : <div className="dialog-form">
       <p className="muted">Cadastre ou reative um produto antes de movimentar o estoque.</p>
       {create && <button className="button primary" onClick={create}>Novo produto</button>}

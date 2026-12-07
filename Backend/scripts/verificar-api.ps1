@@ -149,6 +149,57 @@ try {
     if ((Invoke-ApiCheck GET $employeePath $dono $null 200).saldo -ne 10) {
         throw 'A movimentação do funcionário não atualizou o saldo da loja.'
     }
+    $memberEmail = "equipe-$([guid]::NewGuid())@example.com"
+    Invoke-ApiCheck POST '/equipe' $a @{ email=$memberEmail; senha=$password } 200 | Out-Null
+    $member = Get-ApiToken $memberEmail $password
+    foreach ($privatePath in '/compras','/equipe') {
+        Invoke-ApiCheck GET $privatePath $member $null 403 | Out-Null
+    }
+    $proposal = Invoke-ApiCheck POST '/sugestoes' $member @{sku='APROVAR';nome='Em análise'} 200
+    if ((Invoke-ApiCheck GET '/produtos/operacao' $member $null 200).totalElements -ne 1) { throw 'Produto pendente no estoque.' }
+    Invoke-ApiCheck POST "/sugestoes/$($proposal.id)/aprovar" $member $null 403 | Out-Null
+    Invoke-ApiCheck POST "/sugestoes/$($proposal.id)/aprovar" $b $null 404 | Out-Null
+    Invoke-ApiCheck POST "/sugestoes/$($proposal.id)/aprovar" $a $null 200 | Out-Null
+    if ((Invoke-ApiCheck GET '/produtos/operacao' $member $null 200).totalElements -ne 2) { throw 'Produto aprovado ausente.' }
+    $purchase = Invoke-ApiCheck POST '/compras' $a @{ fornecedor='Fornecedor';pedido='001' } 200
+    if ($purchase.nf) { throw 'Compra nova já faturada.' }
+    $invoice = Invoke-ApiCheck PUT "/compras/$($purchase.id)/nf" $a @{ nf='00042' } 200
+    if ($invoice.nf -ne '00042') { throw 'NF incorreta.' }
+    $saleData = @{plataforma='MELI';pedido='P001';produtoId=$produto.id;quantidade=1}
+    $sale = Invoke-ApiCheck POST '/vendas' $a $saleData 200
+    Invoke-ApiCheck POST '/vendas' $a $saleData 409 | Out-Null
+    if ((Invoke-ApiCheck GET $path $a $null 200).saldo -ne 3) { throw 'A venda pendente alterou o saldo.' }
+    if (Invoke-ApiCheck GET '/vendas/indicadores' $a $null 200) { throw 'A venda pendente entrou nos indicadores.' }
+    $otherData = $saleData.Clone()
+    $otherData.pedido = 'P002'
+    $otherData.quantidade = 3
+    $other = Invoke-ApiCheck POST '/vendas' $a $otherData 200
+    Invoke-ApiCheck POST "/vendas/$($sale.id)/embalar" $b $null 404 | Out-Null
+    $packed = Invoke-ApiCheck POST "/vendas/$($sale.id)/embalar" $member $null 200
+    if (!$packed.embalado) { throw 'Embalagem não confirmada.' }
+    Invoke-ApiCheck POST "/vendas/$($sale.id)/embalar" $member $null 200 | Out-Null
+    Invoke-ApiCheck POST "/vendas/$($other.id)/embalar" $member $null 409 'SALDO_INSUFICIENTE' | Out-Null
+    if ((Invoke-ApiCheck GET $path $a $null 200).saldo -ne 2) { throw 'Saldo incorreto após embalagem.' }
+    $stats = Invoke-ApiCheck GET '/vendas/indicadores' $a $null 200
+    if ($stats.unidades -ne 1 -or $stats.plataforma -ne 'MELI') { throw 'Indicador de embalagens incorreto.' }
+    $history = Invoke-ApiCheck GET $movements $a $null 200
+    if ($history.items[0].responsavel -ne $memberEmail) { throw 'Baixa atribuída ao responsável incorreto.' }
+    if ((Invoke-ApiCheck GET "$employeePath/movimentacoes" $dono $null 200).items[0].responsavel -ne 'funcionario@estoquei.test') { throw 'Responsável incorreto.' }
+    $storePath = "/lojas/$($lojaA.id)"
+    Invoke-ApiCheck POST "$storePath/renovar" $a $null 403 | Out-Null
+    $renewed = Invoke-ApiCheck POST "$storePath/renovar" $admin $null 200
+    if ($renewed.diasRestantes -ne 60) { throw 'Renovação incorreta.' }
+    foreach ($action in 'pausar','desativar') {
+        Invoke-ApiCheck POST "$storePath/$action" $admin $null 200 | Out-Null
+        $blocked = if ($action -eq 'pausar') { 423 } else { 401 }
+        Invoke-ApiCheck GET '/contas/me' $member $null $blocked | Out-Null
+        Invoke-ApiCheck GET '/contas/me' $a $null $blocked | Out-Null
+        Invoke-ApiCheck POST "$storePath/ativar" $admin $null 200 | Out-Null
+        Invoke-ApiCheck GET '/contas/me' $member $null 200 | Out-Null
+    }
+    Invoke-ApiCheck POST "$storePath/excluir" $admin $null 200 | Out-Null
+    Invoke-ApiCheck GET '/contas/me' $member $null 401 | Out-Null
+    Invoke-ApiCheck POST "$storePath/ativar" $admin $null 404 | Out-Null
     Write-Output 'API verificada com sucesso.'
 } finally {
     $client.Dispose()

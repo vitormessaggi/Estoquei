@@ -104,7 +104,13 @@ async function handle(request, { params }) {
 
     const allowed = (inventory.test(path) && method !== "DELETE") ||
       (path === "produtos/operacao" && method === "GET") ||
-      (path === "lojas" && ["GET", "POST"].includes(method));
+      (path === "lojas" && ["GET", "POST"].includes(method)) ||
+      (path === "lojas/ativas" && method === "GET") ||
+      (path === "vendas/indicadores" && method === "GET") ||
+      (["equipe", "compras", "vendas", "sugestoes"].includes(path) && ["GET", "POST"].includes(method)) ||
+      (new RegExp(`^lojas/${uuid}/(renovar|ativar|pausar|desativar|excluir)$`, "i").test(path) && method === "POST") ||
+      (new RegExp(`^compras/${uuid}/nf$`, "i").test(path) && method === "PUT") ||
+      (new RegExp(`^(vendas/${uuid}/embalar|sugestoes/${uuid}/(aprovar|recusar))$`, "i").test(path) && method === "POST");
     if (!allowed) return problem("Rota indisponível.", 404);
     if (!authorization) return problem("Sua sessão expirou. Entre novamente.", 401);
     const body = method === "GET" ? undefined : await request.text();

@@ -64,7 +64,7 @@ class InventoryService {
     }
 
     @Transactional
-    public RecordedMovement move(UUID accountId, UUID productId, MovementData data) {
+    public RecordedMovement move(UUID accountId, UUID productId, String actor, MovementData data) {
         var product = lockProduct(accountId, productId);
         var reason = data.motivo().strip();
         var existing = movements.findByProductIdAndRequestId(productId, data.idOperacao());
@@ -94,6 +94,7 @@ class InventoryService {
         }
 
         var movement = new StockMovement(product, data.idOperacao(), data.tipo(), quantity, reason);
+        movement.actorEmail = actor;
         return new RecordedMovement(MovementView.from(movements.save(movement)), true);
     }
 

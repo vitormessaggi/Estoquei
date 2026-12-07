@@ -19,9 +19,9 @@ export default function Session() {
       })
       .finally(() => { if (!stale) setChecking(false); });
 
-    function expire() {
+    function expire(event) {
       setAccount(null);
-      setError("Sua sessão expirou. Entre novamente.");
+      setError(event.detail);
     }
     window.addEventListener("estoquei:session-expired", expire);
     return () => {

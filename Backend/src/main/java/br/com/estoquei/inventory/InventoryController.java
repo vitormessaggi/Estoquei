@@ -77,7 +77,7 @@ class InventoryController {
     @PostMapping(path = "/{id}/movimentacoes", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<MovementView> move(@AuthenticationPrincipal AccountPrincipal account, @PathVariable UUID id,
                                       @Valid @RequestBody MovementData data) {
-        var result = inventory.move(account.inventoryId(), id, data);
+        var result = inventory.move(account.inventoryId(), id, account.email(), data);
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(result.movement());
     }

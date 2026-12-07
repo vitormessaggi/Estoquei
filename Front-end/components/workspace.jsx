@@ -5,9 +5,10 @@ import {
   ArrowLeftRight, Bell, Boxes, Cable, ChevronRight, LayoutDashboard, LogOut,
   Menu, Plus, ShoppingBag, Store, Tags, X,
 } from "lucide-react";
+import { OrdersBoard, PackedIndicator, Proposals, PurchaseIndicator, Team } from "./operations";
 import Dashboard from "./dashboard";
 import { EmployeeStock, Stores } from "./access";
-import { Catalog, Integrations, Listings, Movements, Orders } from "./sections";
+import { Catalog, Integrations, Listings, Movements } from "./sections";
 import { MovementDialog, ProductDialog, StatusDialog, StoreDialog } from "./dialogs";
 import { allProducts, request } from "../lib/api";
 
@@ -20,6 +21,8 @@ const navigation = [
   { id: "anuncios", title: "Anúncios e kits", icon: Tags },
 ];
 
+const proposalsSection = { id: "aprovacoes", title: "Cadastros de produtos", icon: Boxes };
+const teamSection = { id: "equipe", title: "Funcionários", icon: Store };
 const storeSection = { id: "lojas", title: "Lojas", icon: Store };
 const profileNames = { ADMIN: "Administrador", DONO: "Dono da loja", FUNCIONARIO: "Funcionário" };
 
@@ -31,6 +34,7 @@ function firstSection(profile) {
 
 export default function Workspace({ account, signOut }) {
   const [requestedView, setView] = useState("");
+  const [ordersTab, setOrdersTab] = useState("vendas");
   const [mobile, setMobile] = useState(false);
   const [products, setProducts] = useState([]);
   const [movements, setMovements] = useState([]);
@@ -47,7 +51,7 @@ export default function Workspace({ account, signOut }) {
   const admin = account.perfil === "ADMIN";
   const employee = account.perfil === "FUNCIONARIO";
   const canManageProducts = account.perfil === "DONO";
-  const available = admin ? [storeSection] : employee ? navigation.slice(2, 3) : navigation;
+  const available = admin ? [storeSection] : employee ? [navigation[2], navigation[3], proposalsSection] : [...navigation.slice(0, 4), proposalsSection, teamSection, ...navigation.slice(4)];
   const view = available.some((item) => item.id === requestedView) ? requestedView : firstSection(account);
   const lowStock = products.filter((item) => item.ativo && item.estoqueBaixo).length;
   const section = available.find((item) => item.id === view);
@@ -110,6 +114,7 @@ export default function Workspace({ account, signOut }) {
   }, [notice]);
 
   function navigate(target, nextFilter) {
+    if (target === "pedidos") setOrdersTab(nextFilter || "vendas");
     if (target === "catalogo") setFilter(nextFilter ?? "ativos");
     if (window.location.hash !== `#${target}`) window.location.hash = target;
     setView(target);
@@ -199,7 +204,6 @@ export default function Workspace({ account, signOut }) {
           aria-current={view === id ? "page" : undefined} onClick={() => navigate(id)}>
           <Icon size={18} strokeWidth={1.8} /><span>{title}</span>
         </button>)}
-        {canManageProducts && <p>CANAIS</p>}
         {available.slice(4).map(({ id, title, icon: Icon }) => <button key={id} className="nav-item"
           aria-current={view === id ? "page" : undefined} onClick={() => navigate(id)}>
           <Icon size={18} strokeWidth={1.8} /><span>{title}</span>
@@ -229,15 +233,18 @@ export default function Workspace({ account, signOut }) {
       <main className="content" id="conteudo">
         {catalogError && <div className="form-error page-error" role="alert">{catalogError}<button className="text-button" onClick={() => setRevision((version) => version + 1)}>Tentar novamente</button></div>}
         {admin && <Stores create={() => setModal({ kind: "store" })} revision={revision} />}
-        {employee && <EmployeeStock products={products} pending={catalogPending} entries={movements} move={openMovement} />}
+        {employee && view === "movimentacoes" && <EmployeeStock products={products} pending={catalogPending} entries={movements} move={openMovement} />}
         {view === "visao-geral" && <Dashboard products={products} pending={catalogPending} movements={movements}
           navigate={navigate} move={openMovement} />}
+        {view === "visao-geral" && <><PackedIndicator /><PurchaseIndicator open={() => navigate("pedidos", "compras")} /></>}
         {view === "catalogo" && <Catalog products={products} pending={catalogPending} filter={filter} setFilter={setFilter}
           create={() => openProduct()} edit={openProduct} move={openMovement} history={openHistory} status={(product) => setModal({ kind: "status", product })} />}
         {view === "movimentacoes" && canManageProducts && <Movements products={products} productId={productId} select={selectProduct}
           page={historyPage} setPage={setHistoryPage} move={openMovement} rows={productId ? history.items : []} pages={productId ? history.totalPages : 0}
           pending={history.pending} error={productId ? history.error : ""} />}
-        {view === "pedidos" && <Orders />}
+        {view === "pedidos" && <OrdersBoard initialTab={ordersTab} employee={employee} products={products} changed={() => setRevision(v => v + 1)} />}
+        {view === "aprovacoes" && <Proposals employee={employee} changed={() => setRevision(v => v + 1)} />}
+        {view === "equipe" && <Team />}
         {view === "integracoes" && <Integrations />}
         {view === "anuncios" && <Listings />}
       </main>

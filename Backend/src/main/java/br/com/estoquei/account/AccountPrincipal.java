@@ -8,7 +8,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 public record AccountPrincipal(UUID accountId, UUID inventoryId, String email, String storeName,
-                               AccountRole role, String passwordHash)
+                               AccountRole role, String passwordHash, String accessNotice)
         implements UserDetails {
     @Override
     public String getUsername() {

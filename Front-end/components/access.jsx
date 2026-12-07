@@ -5,32 +5,55 @@ import { Heading } from "./sections";
 import { dateTime, number, request } from "../lib/api";
 
 export function Stores({ create, revision }) {
+  const [version, setVersion] = useState(0);
+  const [active, setActive] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  async function change(item, action, label) {
+    if (busy || !window.confirm(label + " — " + item.nomeLoja + "?")) return;
+    setBusy(true);
+    try {
+      await request("lojas/" + item.id + "/" + action, "POST");
+      setFeedback("Loja atualizada.");
+      setVersion(v => v + 1);
+      if (action === "excluir") setPage(0);
+    } catch (error) { setFeedback(error.message); }
+    finally { setBusy(false); }
+  }
   const [page, setPage] = useState(0);
   const [result, setResult] = useState({ items: [], totalPages: 0, pending: true, error: "" });
 
   useEffect(() => {
     let stale = false;
     setResult((current) => ({ ...current, pending: true, error: "" }));
-    request(`lojas?page=${page}&size=20`).then((data) => {
+    Promise.all([request(`lojas?page=${page}&size=20`), request("lojas/ativas")]).then(([data, count]) => {
+      if (!stale) setActive(count);
       if (!stale) setResult({ ...data, pending: false, error: "" });
     }).catch((error) => {
       if (!stale) setResult({ items: [], totalPages: 0, pending: false, error: error.message });
     });
     return () => { stale = true; };
-  }, [page, revision]);
+  }, [page, revision, version]);
 
   return <>
     <Heading title="Lojas" detail="Cadastre lojas e defina as credenciais dos responsáveis.">
       <button className="button primary" onClick={create}><Plus size={17} /> Nova loja</button>
     </Heading>
     <section className="panel list-panel">
-      <div className="panel-heading"><h2>Lojas cadastradas</h2></div>
+      <div className="panel-heading"><h2>Lojas cadastradas</h2><span className="status success">{active ?? "…"} ativas</span></div>
+      {feedback && <p role="status" className="section-error">{feedback}</p>}
       {result.error ? <div className="form-error section-error" role="alert">{result.error}</div> :
         result.items.length ? <div className="table-wrap"><table>
-          <thead><tr><th>Loja</th><th>E-mail do dono</th></tr></thead>
+          <thead><tr><th>Loja</th><th>E-mail do dono</th><th>Situação</th><th>Vencimento</th><th>Ações</th></tr></thead>
           <tbody>{result.items.map((item) => <tr key={item.id}>
             <td><div className="product-name"><span className="product-icon"><Store size={17} /></span><strong>{item.nomeLoja}</strong></div></td>
-            <td>{item.email}</td>
+            <td>{item.email}</td><td>{item.status}</td><td>{item.vencimento.split("-").reverse().join("/")} · {item.diasRestantes} dias</td>
+            <td><div className="store-actions">{[
+              ["renovar", "Renovar +30 dias"],
+              item.status === "PAUSADA" || item.status === "DESATIVADA" ? ["ativar", "Reativar"] : ["pausar", "Pausar"],
+              ...(item.status === "DESATIVADA" ? [] : [["desativar", "Desativar"]]),
+              ["excluir", "Excluir"],
+            ].map(([action, label]) => <button key={action} className="text-button" disabled={busy} onClick={() => change(item, action, label)}>{label}</button>)}</div></td>
           </tr>)}</tbody>
         </table></div> : <EmptyState icon={Store} title={result.pending ? "Carregando lojas…" : "Nenhuma loja cadastrada"} />}
       {result.totalPages > 1 && <div className="table-footer"><div className="pagination">

@@ -43,10 +43,10 @@ final class InventoryPayloads {
     }
 
     record MovementView(UUID id, UUID produtoId, UUID idOperacao, MovementType tipo, long quantidade,
-                        long saldoApos, String motivo, Instant criadoEm) {
+                        long saldoApos, String motivo, Instant criadoEm, String responsavel) {
         static MovementView from(StockMovement movement) {
             return new MovementView(movement.id, movement.productId, movement.requestId,
-                    movement.type, movement.quantity, movement.balanceAfter, movement.reason, movement.createdAt);
+                    movement.type, movement.quantity, movement.balanceAfter, movement.reason, movement.createdAt, movement.actorEmail);
         }
     }
 }

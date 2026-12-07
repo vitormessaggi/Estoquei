@@ -24,8 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 class StoreController {
     private final AccountService accounts;
 
-    StoreController(AccountService accounts) {
+    private final AccountRepository repository;
+
+    StoreController(AccountService accounts, AccountRepository repository) {
         this.accounts = accounts;
+        this.repository = repository;
     }
 
     @GetMapping
@@ -40,14 +43,26 @@ class StoreController {
         return StoreView.from(accounts.register(request.email(), request.nomeLoja(), request.senha()));
     }
 
+    @GetMapping("/ativas")
+    long active() {
+        return repository.countByRoleAndStoreStatusAndExpiresOnAfter(AccountRole.DONO, "ATIVA", Account.today());
+    }
+
+    @PostMapping("/{id}/{action}")
+    StoreView change(@org.springframework.web.bind.annotation.PathVariable UUID id,
+                     @org.springframework.web.bind.annotation.PathVariable String action) {
+        return accounts.changeStore(id, action);
+    }
+
     record Registration(@NotBlank @Email @Pattern(regexp = "[^:]+") @Size(max = 254) String email,
                         @NotBlank @Size(max = 160) String nomeLoja,
                         @NotBlank @Size(min = 12, max = 128) String senha) {
     }
 
-    record StoreView(UUID id, String email, String nomeLoja) {
+    record StoreView(UUID id, String email, String nomeLoja, String status, java.time.LocalDate vencimento, long diasRestantes) {
         static StoreView from(Account account) {
-            return new StoreView(account.id, account.email, account.storeName);
+            return new StoreView(account.id, account.email, account.storeName, account.effectiveStatus(), account.expiresOn,
+                    Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(Account.today(), account.expiresOn)));
         }
     }
 }

@@ -253,3 +253,16 @@ td:last-child, th:last-child { padding-right: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .sidebar { transition: none; }
 }
+
+.ops-panel { margin-bottom: 18px; }
+.ops-panel .form-error, .ops-empty { margin: 14px 20px; }
+.ops-empty { color: var(--muted); padding-bottom: 16px; }
+.ops-form, .ops-filters, .store-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.ops-form, .ops-filters { padding: 14px 20px 20px; }
+.ops-form label { flex: 1 1 155px; }
+.ops-form button { align-self: end; }
+.ops-panel td .ops-form { padding: 0; }
+.ops-filters label { display: grid; gap: 4px; }
+.ops-filters select { background: white; border: 1px solid #d9e4ed; border-radius: 7px; padding: 7px; }
+.ops-tabs { margin-bottom: 16px; }
+.store-actions { gap: 8px; }

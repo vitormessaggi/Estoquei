@@ -13,6 +13,17 @@ import jakarta.persistence.Table;
 class Account {
     @Id
     UUID id;
+    String storeStatus = "ATIVA";
+    java.time.LocalDate expiresOn = today().plusDays(30);
+
+    static java.time.LocalDate today() {
+        return java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
+    }
+
+    String effectiveStatus() {
+        return storeStatus.equals("ATIVA") && !expiresOn.isAfter(today()) ? "EXPIRADA" : storeStatus;
+    }
+
     String email;
     String storeName;
     String passwordHash;
