@@ -1,6 +1,25 @@
+<p align="center">
+  <img src="Documents/Logo%20Estoquei.jpg" alt="Logo do Estoquei" width="280">
+</p>
+
 # Estoquei
 
-API de gestão de estoque para lojistas e vendedores de marketplaces. Esta primeira versão usa Java 21, Spring Boot, Spring Data JPA, PostgreSQL 17 e migrações Flyway. Cada conta representa uma loja e pode acessar somente seus próprios produtos e movimentações.
+O **Estoquei** é um SaaS de gestão de estoque em desenvolvimento para lojistas e vendedores de marketplaces. Ele ajuda cada loja a acompanhar quanto tem de cada produto, entender como o saldo mudou e identificar itens que podem precisar de reposição.
+
+## O que já está disponível
+
+A primeira versão disponibiliza uma API que permite:
+
+- Criar uma conta por loja, com acesso restrito aos próprios produtos e movimentações.
+- Cadastrar produtos por SKU, atualizar seus dados e ativar ou inativar itens.
+- Registrar entradas e saídas e consultar o saldo atual e o histórico de cada produto.
+- Definir um estoque mínimo por produto e filtrar itens com saldo no mínimo ou abaixo dele.
+
+A API usa Java 21, Spring Boot e Spring Data JPA, com PostgreSQL 17 e migrações gerenciadas pelo Flyway.
+
+## Próximas etapas
+
+A interface em React, a gestão de pedidos e as integrações com Mercado Livre, Shopee e TikTok Shop estão previstas para próximas etapas.
 
 ## Estrutura do repositório
 
@@ -74,5 +93,3 @@ Invoke-RestMethod -Uri $movimentos -Headers $headers
 ## Verificar a API
 
 Com a API rodando, execute `./Backend/scripts/verificar-api.ps1` a partir da raiz do repositório no PowerShell 7. Se usar outra porta, passe `-BaseUrl http://localhost:18080/api/v1`. O teste cria contas e produtos de exemplo no banco e cobre isolamento entre lojas, estoque mínimo, idempotência, validação e duas baixas concorrentes.
-
-A interface React, os pedidos e as integrações com Mercado Livre, Shopee e TikTok Shop ficam para as próximas etapas.
