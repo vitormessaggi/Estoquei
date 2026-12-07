@@ -3,6 +3,8 @@ package br.com.estoquei.account;
 import java.util.UUID;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -14,14 +16,19 @@ class Account {
     String email;
     String storeName;
     String passwordHash;
+    @Enumerated(EnumType.STRING)
+    AccountRole role;
+    UUID storeOwnerId;
 
     protected Account() {
     }
 
-    Account(String email, String storeName, String passwordHash) {
+    Account(String email, String storeName, String passwordHash, AccountRole role, UUID storeOwnerId) {
         this.id = UUID.randomUUID();
         this.email = email;
         this.storeName = storeName;
         this.passwordHash = passwordHash;
+        this.role = role;
+        this.storeOwnerId = storeOwnerId;
     }
 }

@@ -7,6 +7,7 @@ import br.com.estoquei.api.ApiException;
 import br.com.estoquei.api.PageResponse;
 import br.com.estoquei.inventory.InventoryPayloads.MovementData;
 import br.com.estoquei.inventory.InventoryPayloads.MovementView;
+import br.com.estoquei.inventory.InventoryPayloads.OperationalProduct;
 import br.com.estoquei.inventory.InventoryPayloads.ProductData;
 import br.com.estoquei.inventory.InventoryPayloads.ProductView;
 import org.springframework.data.domain.Sort;
@@ -40,6 +41,12 @@ class InventoryService {
     public PageResponse<ProductView> list(UUID accountId, boolean active, boolean lowStock, int page, int size) {
         var pageable = PageResponse.request(page, size, Sort.by("name", "id"));
         return PageResponse.from(products.list(accountId, active, lowStock, pageable).map(ProductView::from));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<OperationalProduct> operationalProducts(UUID accountId, int page, int size) {
+        var pageable = PageResponse.request(page, size, Sort.by("name", "id"));
+        return PageResponse.from(products.list(accountId, true, false, pageable).map(OperationalProduct::from));
     }
 
     @Transactional

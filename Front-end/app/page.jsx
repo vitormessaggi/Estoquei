@@ -1,5 +1,5 @@
-import Workspace from "../components/workspace";
+import Session from "../components/session";
 
 export default function Page() {
-  return <Workspace />;
+  return <Session />;
 }

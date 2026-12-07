@@ -26,8 +26,12 @@ class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(access -> access
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/contas").permitAll()
-                        .anyRequest().authenticated())
+                        .requestMatchers(HttpMethod.GET, "/api/v1/contas/me").authenticated()
+                        .requestMatchers("/api/v1/lojas", "/api/v1/lojas/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/produtos/operacao").hasRole("FUNCIONARIO")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/produtos/*/movimentacoes").hasAnyRole("DONO", "FUNCIONARIO")
+                        .requestMatchers("/api/v1/produtos", "/api/v1/produtos/**").hasRole("DONO")
+                        .anyRequest().denyAll())
                 .httpBasic(Customizer.withDefaults())
                 .build();
     }

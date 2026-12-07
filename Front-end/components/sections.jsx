@@ -103,7 +103,7 @@ export function Movements({ demo, products, productId, select, page, setPage, mo
 
 export function Orders({ demo, period, setPeriod, channel, setChannel }) {
   const [visible, setVisible] = useState(12);
-  const { selected } = demoSales(period, channel);
+  const selected = demo ? demoSales(period, channel).selected : [];
   return <>
     <Heading title="Pedidos" detail="Acompanhe as vendas recebidas dos seus canais.">
       {demo && <SalesFilters {...{ period, setPeriod, channel, setChannel }} />}
@@ -146,7 +146,7 @@ export function Integrations({ demo, states, toggle, goListings }) {
   </>;
 }
 
-export function Listings({ demo, listings, products, filter, setFilter, edit }) {
+export function Listings({ demo, listings = [], products, filter = "all", setFilter, edit }) {
   const rows = filter === "all" ? listings : listings.filter((listing) => listing.channel === filter);
   return <>
     <Heading title="Anúncios e kits" detail="Vincule anúncios de diferentes canais ao mesmo SKU mestre.">

@@ -45,16 +45,6 @@ function ActionForm({ submit, close, label, children }) {
   </form>;
 }
 
-export function AccountDialog({ close, authenticate }) {
-  return <Dialog title="Entrar no Estoquei" close={close}>
-    <ActionForm close={close} label="Entrar"
-      submit={(form) => authenticate({ email: form.get("email").trim(), senha: form.get("senha") })}>
-      <label>E-mail<input type="email" name="email" maxLength={254} autoComplete="username" required /></label>
-      <label>Senha<input type="password" name="senha" maxLength={128} autoComplete="current-password" required /></label>
-    </ActionForm>
-  </Dialog>;
-}
-
 export function StoreDialog({ close, save }) {
   return <Dialog title="Nova loja" detail="O responsável vai usar este e-mail e senha para entrar como dono da loja." close={close}>
     <ActionForm close={close} label="Cadastrar loja" submit={(form) => save({

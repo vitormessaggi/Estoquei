@@ -14,6 +14,9 @@ export async function request(path, method = "GET", data) {
   if (!response.ok) {
     const error = new Error(result.detail || "Não foi possível concluir a operação.");
     error.status = response.status;
+    if (error.status === 401 && path !== "sessao") {
+      window.dispatchEvent(new Event("estoquei:session-expired"));
+    }
     throw error;
   }
   return result;

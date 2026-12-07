@@ -19,6 +19,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/estoquei
       SPRING_DATASOURCE_USERNAME: estoquei
       SPRING_DATASOURCE_PASSWORD: ${ESTOQUEI_DB_PASSWORD:-estoquei-local}
+      ESTOQUEI_ADMIN_PASSWORD: ${ESTOQUEI_ADMIN_PASSWORD:-}
+      ESTOQUEI_OWNER_PASSWORD: ${ESTOQUEI_OWNER_PASSWORD:-}
+      ESTOQUEI_EMPLOYEE_PASSWORD: ${ESTOQUEI_EMPLOYEE_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy
