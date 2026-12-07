@@ -7,6 +7,7 @@ import br.com.estoquei.api.ApiException;
 import br.com.estoquei.api.PageResponse;
 import br.com.estoquei.inventory.InventoryPayloads.MovementData;
 import br.com.estoquei.inventory.InventoryPayloads.MovementView;
+import br.com.estoquei.inventory.InventoryPayloads.OperationalProduct;
 import br.com.estoquei.inventory.InventoryPayloads.ProductData;
 import br.com.estoquei.inventory.InventoryPayloads.ProductView;
 import org.springframework.data.domain.Sort;
@@ -42,6 +43,12 @@ class InventoryService {
         return PageResponse.from(products.list(accountId, active, lowStock, pageable).map(ProductView::from));
     }
 
+    @Transactional(readOnly = true)
+    public PageResponse<OperationalProduct> operationalProducts(UUID accountId, int page, int size) {
+        var pageable = PageResponse.request(page, size, Sort.by("name", "id"));
+        return PageResponse.from(products.list(accountId, true, false, pageable).map(OperationalProduct::from));
+    }
+
     @Transactional
     public ProductView update(UUID accountId, UUID id, ProductData data) {
         var product = lockProduct(accountId, id);
@@ -57,7 +64,7 @@ class InventoryService {
     }
 
     @Transactional
-    public RecordedMovement move(UUID accountId, UUID productId, MovementData data) {
+    public RecordedMovement move(UUID accountId, UUID productId, String actor, MovementData data) {
         var product = lockProduct(accountId, productId);
         var reason = data.motivo().strip();
         var existing = movements.findByProductIdAndRequestId(productId, data.idOperacao());
@@ -87,6 +94,7 @@ class InventoryService {
         }
 
         var movement = new StockMovement(product, data.idOperacao(), data.tipo(), quantity, reason);
+        movement.actorEmail = actor;
         return new RecordedMovement(MovementView.from(movements.save(movement)), true);
     }
 

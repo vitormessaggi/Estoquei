@@ -131,7 +131,7 @@ export default function Dashboard({ demo, products, pending, movements, period, 
   const [mode, setMode] = useState("revenue");
   const active = products.filter((product) => product.ativo);
   const lowStock = active.filter((product) => product.estoqueBaixo).sort((a, b) => a.saldo - b.saldo);
-  const sales = demoSales(period, channel);
+  const sales = demo ? demoSales(period, channel) : null;
   const capital = active.reduce((sum, product) => sum + product.saldo * (product.custo ?? 0), 0);
   const wholePeriod = `Últimos ${period} dias`;
   const value = (item) => pending ? "—" : number.format(item);

@@ -7,6 +7,7 @@ import br.com.estoquei.account.AccountPrincipal;
 import br.com.estoquei.api.PageResponse;
 import br.com.estoquei.inventory.InventoryPayloads.MovementData;
 import br.com.estoquei.inventory.InventoryPayloads.MovementView;
+import br.com.estoquei.inventory.InventoryPayloads.OperationalProduct;
 import br.com.estoquei.inventory.InventoryPayloads.ProductData;
 import br.com.estoquei.inventory.InventoryPayloads.ProductStatus;
 import br.com.estoquei.inventory.InventoryPayloads.ProductView;
@@ -37,7 +38,7 @@ class InventoryController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ProductView> create(@AuthenticationPrincipal AccountPrincipal account,
                                        @Valid @RequestBody ProductData data) {
-        var product = inventory.create(account.accountId(), data);
+        var product = inventory.create(account.inventoryId(), data);
         return ResponseEntity.created(URI.create("/api/v1/produtos/" + product.id())).body(product);
     }
 
@@ -47,30 +48,36 @@ class InventoryController {
                                    @RequestParam(defaultValue = "false") boolean estoqueBaixo,
                                    @RequestParam(defaultValue = "0") int page,
                                    @RequestParam(defaultValue = "20") int size) {
-        return inventory.list(account.accountId(), ativo, estoqueBaixo, page, size);
+        return inventory.list(account.inventoryId(), ativo, estoqueBaixo, page, size);
+    }
+
+    @GetMapping("/operacao")
+    PageResponse<OperationalProduct> operationalProducts(@AuthenticationPrincipal AccountPrincipal account,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return inventory.operationalProducts(account.inventoryId(), page, size);
     }
 
     @GetMapping("/{id}")
     ProductView get(@AuthenticationPrincipal AccountPrincipal account, @PathVariable UUID id) {
-        return inventory.get(account.accountId(), id);
+        return inventory.get(account.inventoryId(), id);
     }
 
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     ProductView update(@AuthenticationPrincipal AccountPrincipal account, @PathVariable UUID id,
                        @Valid @RequestBody ProductData data) {
-        return inventory.update(account.accountId(), id, data);
+        return inventory.update(account.inventoryId(), id, data);
     }
 
     @PutMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE)
     ProductView changeStatus(@AuthenticationPrincipal AccountPrincipal account, @PathVariable UUID id,
                              @Valid @RequestBody ProductStatus status) {
-        return inventory.changeStatus(account.accountId(), id, status.ativo());
+        return inventory.changeStatus(account.inventoryId(), id, status.ativo());
     }
 
     @PostMapping(path = "/{id}/movimentacoes", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<MovementView> move(@AuthenticationPrincipal AccountPrincipal account, @PathVariable UUID id,
                                       @Valid @RequestBody MovementData data) {
-        var result = inventory.move(account.accountId(), id, data);
+        var result = inventory.move(account.inventoryId(), id, account.email(), data);
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(result.movement());
     }
@@ -79,6 +86,6 @@ class InventoryController {
     PageResponse<MovementView> history(@AuthenticationPrincipal AccountPrincipal account, @PathVariable UUID id,
                                       @RequestParam(defaultValue = "0") int page,
                                       @RequestParam(defaultValue = "20") int size) {
-        return inventory.history(account.accountId(), id, page, size);
+        return inventory.history(account.inventoryId(), id, page, size);
     }
 }

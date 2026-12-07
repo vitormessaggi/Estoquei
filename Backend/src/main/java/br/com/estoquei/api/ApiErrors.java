@@ -33,6 +33,10 @@ class ApiErrors {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
             if (cause instanceof org.hibernate.exception.ConstraintViolationException violation) {
                 String constraint = violation.getConstraintName();
+                if (cause.getMessage().contains("sale_lines_store_id_platform_order_number_product_id_key")
+                        || cause.getMessage().contains("purchase_orders_store_id_supplier_order_number_key")) {
+                    return problem(HttpStatus.CONFLICT, "PEDIDO_DUPLICADO", "Este pedido já foi registrado para esses dados.");
+                }
                 if ("uq_accounts_email".equals(constraint)) {
                     return problem(HttpStatus.CONFLICT, "EMAIL_DUPLICADO", "Este e-mail já está cadastrado.");
                 }

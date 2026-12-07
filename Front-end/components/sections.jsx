@@ -85,11 +85,11 @@ export function Movements({ demo, products, productId, select, page, setPage, mo
       </div>
       {error && <div className="form-error section-error" role="alert">{error}</div>}
       {rows.length ? <div className="table-wrap"><table>
-        <thead><tr><th>Produto</th><th>Tipo</th><th>Quantidade</th><th>Saldo após</th><th>Motivo</th><th>Data</th></tr></thead>
+        <thead><tr><th>Produto</th><th>Tipo</th><th>Quantidade</th><th>Saldo após</th><th>Motivo</th><th>Responsável</th><th>Data</th></tr></thead>
         <tbody>{rows.map((item) => <tr key={item.id}>
           <td><strong>{products.find((product) => product.id === item.produtoId)?.nome ?? "Produto"}</strong></td>
           <td><span className={`movement-type ${item.tipo === "ENTRADA" ? "in" : "out"}`}>{item.tipo === "ENTRADA" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}{item.tipo === "ENTRADA" ? "Entrada" : "Saída"}</span></td>
-          <td>{number.format(item.quantidade)} un.</td><td>{number.format(item.saldoApos)} un.</td><td>{item.motivo}</td><td>{dateTime.format(new Date(item.criadoEm))}</td>
+          <td>{number.format(item.quantidade)} un.</td><td>{number.format(item.saldoApos)} un.</td><td>{item.motivo}</td><td>{item.responsavel || 'Sem registro'}</td><td>{dateTime.format(new Date(item.criadoEm))}</td>
         </tr>)}</tbody>
       </table></div> : <EmptyState icon={ArrowLeftRight} title={pending ? "Carregando histórico…" : !demo && !productId ? "Selecione um produto" : "Nenhuma movimentação encontrada"} />}
       {pages > 1 && <div className="table-footer"><div className="pagination">
@@ -103,7 +103,7 @@ export function Movements({ demo, products, productId, select, page, setPage, mo
 
 export function Orders({ demo, period, setPeriod, channel, setChannel }) {
   const [visible, setVisible] = useState(12);
-  const { selected } = demoSales(period, channel);
+  const selected = demo ? demoSales(period, channel).selected : [];
   return <>
     <Heading title="Pedidos" detail="Acompanhe as vendas recebidas dos seus canais.">
       {demo && <SalesFilters {...{ period, setPeriod, channel, setChannel }} />}
@@ -146,7 +146,7 @@ export function Integrations({ demo, states, toggle, goListings }) {
   </>;
 }
 
-export function Listings({ demo, listings, products, filter, setFilter, edit }) {
+export function Listings({ demo, listings = [], products, filter = "all", setFilter, edit }) {
   const rows = filter === "all" ? listings : listings.filter((listing) => listing.channel === filter);
   return <>
     <Heading title="Anúncios e kits" detail="Vincule anúncios de diferentes canais ao mesmo SKU mestre.">

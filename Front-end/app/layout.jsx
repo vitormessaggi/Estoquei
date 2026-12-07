@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Estoquei | Visão geral",
+  title: "Estoquei",
   description: "Controle de estoque e operação omnichannel para lojistas.",
   icons: { icon: "/estoquei-icon.svg" },
 };

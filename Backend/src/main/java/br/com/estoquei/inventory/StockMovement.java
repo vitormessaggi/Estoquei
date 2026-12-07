@@ -20,6 +20,7 @@ class StockMovement {
     MovementType type;
     long quantity;
     long balanceAfter;
+    String actorEmail;
     String reason;
     Instant createdAt;
 

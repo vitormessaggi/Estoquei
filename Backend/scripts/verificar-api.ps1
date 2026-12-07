@@ -1,8 +1,20 @@
 #Requires -Version 7.0
-param([string]$BaseUrl = 'http://localhost:8080/api/v1')
+param(
+    [string]$BaseUrl = 'http://localhost:8080/api/v1',
+    [string]$AdminPassword = $env:ESTOQUEI_ADMIN_PASSWORD,
+    [string]$OwnerPassword = $env:ESTOQUEI_OWNER_PASSWORD,
+    [string]$EmployeePassword = $env:ESTOQUEI_EMPLOYEE_PASSWORD
+)
 
 $ErrorActionPreference = 'Stop'
+if (!$AdminPassword -or !$OwnerPassword -or !$EmployeePassword) {
+    throw 'Informe as senhas das três contas locais para verificar as permissões.'
+}
 $client = [Net.Http.HttpClient]::new()
+
+function Get-ApiToken($Email, $Password) {
+    [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("${Email}:${Password}"))
+}
 
 function Start-ApiRequest($Method, $Path, $Headers, $Body) {
     $request = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::new($Method), "$BaseUrl$Path")
@@ -47,11 +59,20 @@ try {
     $emailA = "loja-$([guid]::NewGuid().ToString('N'))@example.com"
     $emailB = "loja-$([guid]::NewGuid().ToString('N'))@example.com"
     $dataA = @{ email = $emailA; nomeLoja = 'Loja A'; senha = $password }
-    $lojaA = Invoke-ApiCheck POST '/contas' $null $dataA 201
-    Invoke-ApiCheck POST '/contas' $null $dataA 409 'EMAIL_DUPLICADO' | Out-Null
-    Invoke-ApiCheck POST '/contas' $null @{ email = $emailB; nomeLoja = 'Loja B'; senha = $password } 201 | Out-Null
-    $a = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("${emailA}:${password}"))
-    $b = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("${emailB}:${password}"))
+    $admin = Get-ApiToken 'admin@estoquei.test' $AdminPassword
+    $dono = Get-ApiToken 'dono@estoquei.test' $OwnerPassword
+    $employee = Get-ApiToken 'funcionario@estoquei.test' $EmployeePassword
+    Invoke-ApiCheck POST '/contas' $null $dataA 401 | Out-Null
+    Invoke-ApiCheck POST '/lojas' $null $dataA 401 | Out-Null
+    Invoke-ApiCheck POST '/lojas' $dono $dataA 403 | Out-Null
+    Invoke-ApiCheck POST '/lojas' $employee $dataA 403 | Out-Null
+    Invoke-ApiCheck GET '/lojas' $admin $null 200 | Out-Null
+    Invoke-ApiCheck GET '/produtos' $admin $null 403 | Out-Null
+    $lojaA = Invoke-ApiCheck POST '/lojas' $admin $dataA 201
+    Invoke-ApiCheck POST '/lojas' $admin $dataA 409 'EMAIL_DUPLICADO' | Out-Null
+    Invoke-ApiCheck POST '/lojas' $admin @{ email = $emailB; nomeLoja = 'Loja B'; senha = $password } 201 | Out-Null
+    $a = Get-ApiToken $emailA $password
+    $b = Get-ApiToken $emailB $password
     if ((Invoke-ApiCheck GET '/contas/me' $a $null 200).id -ne $lojaA.id) {
         throw 'A API retornou outra loja para a conta autenticada.'
     }
@@ -72,6 +93,7 @@ try {
 
     $entrada = @{ idOperacao = [guid]::NewGuid(); tipo = 'ENTRADA'; quantidade = 10; motivo = 'Compra' }
     Invoke-ApiCheck POST $movements $b $entrada 404 | Out-Null
+    Invoke-ApiCheck POST $movements $employee $entrada 404 | Out-Null
     Invoke-ApiCheck POST $movements $a $entrada 201 | Out-Null
     $replay = Invoke-ApiCheck POST $movements $a $entrada 200
     if ($replay.saldoApos -ne 10) { throw 'O reenvio alterou o saldo original.' }
@@ -107,6 +129,77 @@ try {
         throw 'O produto inativo não apareceu no filtro.'
     }
     Invoke-ApiCheck PUT "$path/status" $a @{ ativo = $true } 200 | Out-Null
+
+    $sku = 'OP-' + [guid]::NewGuid().ToString('N')
+    $employeeProduct = Invoke-ApiCheck POST '/produtos' $dono @{
+        sku = $sku; nome = 'Produto da operação'; descricao = 'Dados internos'; estoqueMinimo = 5
+    } 201
+    $employeePath = "/produtos/$($employeeProduct.id)"
+    Invoke-ApiCheck GET '/produtos' $employee $null 403 | Out-Null
+    Invoke-ApiCheck GET '/lojas' $employee $null 403 | Out-Null
+    Invoke-ApiCheck GET "$employeePath/movimentacoes" $employee $null 403 | Out-Null
+    Invoke-ApiCheck PUT "$employeePath/status" $employee @{ ativo = $false } 403 | Out-Null
+    $visible = (Invoke-ApiCheck GET '/produtos/operacao?size=100' $employee $null 200).items |
+        Where-Object id -eq $employeeProduct.id
+    if (!$visible -or $visible.PSObject.Properties.Name -contains 'descricao' -or
+        $visible.PSObject.Properties.Name -contains 'estoqueMinimo') {
+        throw 'A listagem de funcionário retornou dados incorretos.'
+    }
+    Invoke-ApiCheck POST "$employeePath/movimentacoes" $employee $entrada 201 | Out-Null
+    if ((Invoke-ApiCheck GET $employeePath $dono $null 200).saldo -ne 10) {
+        throw 'A movimentação do funcionário não atualizou o saldo da loja.'
+    }
+    $memberEmail = "equipe-$([guid]::NewGuid())@example.com"
+    Invoke-ApiCheck POST '/equipe' $a @{ email=$memberEmail; senha=$password } 200 | Out-Null
+    $member = Get-ApiToken $memberEmail $password
+    foreach ($privatePath in '/compras','/equipe') {
+        Invoke-ApiCheck GET $privatePath $member $null 403 | Out-Null
+    }
+    $proposal = Invoke-ApiCheck POST '/sugestoes' $member @{sku='APROVAR';nome='Em análise'} 200
+    if ((Invoke-ApiCheck GET '/produtos/operacao' $member $null 200).totalElements -ne 1) { throw 'Produto pendente no estoque.' }
+    Invoke-ApiCheck POST "/sugestoes/$($proposal.id)/aprovar" $member $null 403 | Out-Null
+    Invoke-ApiCheck POST "/sugestoes/$($proposal.id)/aprovar" $b $null 404 | Out-Null
+    Invoke-ApiCheck POST "/sugestoes/$($proposal.id)/aprovar" $a $null 200 | Out-Null
+    if ((Invoke-ApiCheck GET '/produtos/operacao' $member $null 200).totalElements -ne 2) { throw 'Produto aprovado ausente.' }
+    $purchase = Invoke-ApiCheck POST '/compras' $a @{ fornecedor='Fornecedor';pedido='001' } 200
+    if ($purchase.nf) { throw 'Compra nova já faturada.' }
+    $invoice = Invoke-ApiCheck PUT "/compras/$($purchase.id)/nf" $a @{ nf='00042' } 200
+    if ($invoice.nf -ne '00042') { throw 'NF incorreta.' }
+    $saleData = @{plataforma='MELI';pedido='P001';produtoId=$produto.id;quantidade=1}
+    $sale = Invoke-ApiCheck POST '/vendas' $a $saleData 200
+    Invoke-ApiCheck POST '/vendas' $a $saleData 409 | Out-Null
+    if ((Invoke-ApiCheck GET $path $a $null 200).saldo -ne 3) { throw 'A venda pendente alterou o saldo.' }
+    if (Invoke-ApiCheck GET '/vendas/indicadores' $a $null 200) { throw 'A venda pendente entrou nos indicadores.' }
+    $otherData = $saleData.Clone()
+    $otherData.pedido = 'P002'
+    $otherData.quantidade = 3
+    $other = Invoke-ApiCheck POST '/vendas' $a $otherData 200
+    Invoke-ApiCheck POST "/vendas/$($sale.id)/embalar" $b $null 404 | Out-Null
+    $packed = Invoke-ApiCheck POST "/vendas/$($sale.id)/embalar" $member $null 200
+    if (!$packed.embalado) { throw 'Embalagem não confirmada.' }
+    Invoke-ApiCheck POST "/vendas/$($sale.id)/embalar" $member $null 200 | Out-Null
+    Invoke-ApiCheck POST "/vendas/$($other.id)/embalar" $member $null 409 'SALDO_INSUFICIENTE' | Out-Null
+    if ((Invoke-ApiCheck GET $path $a $null 200).saldo -ne 2) { throw 'Saldo incorreto após embalagem.' }
+    $stats = Invoke-ApiCheck GET '/vendas/indicadores' $a $null 200
+    if ($stats.unidades -ne 1 -or $stats.plataforma -ne 'MELI') { throw 'Indicador de embalagens incorreto.' }
+    $history = Invoke-ApiCheck GET $movements $a $null 200
+    if ($history.items[0].responsavel -ne $memberEmail) { throw 'Baixa atribuída ao responsável incorreto.' }
+    if ((Invoke-ApiCheck GET "$employeePath/movimentacoes" $dono $null 200).items[0].responsavel -ne 'funcionario@estoquei.test') { throw 'Responsável incorreto.' }
+    $storePath = "/lojas/$($lojaA.id)"
+    Invoke-ApiCheck POST "$storePath/renovar" $a $null 403 | Out-Null
+    $renewed = Invoke-ApiCheck POST "$storePath/renovar" $admin $null 200
+    if ($renewed.diasRestantes -ne 60) { throw 'Renovação incorreta.' }
+    foreach ($action in 'pausar','desativar') {
+        Invoke-ApiCheck POST "$storePath/$action" $admin $null 200 | Out-Null
+        $blocked = if ($action -eq 'pausar') { 423 } else { 401 }
+        Invoke-ApiCheck GET '/contas/me' $member $null $blocked | Out-Null
+        Invoke-ApiCheck GET '/contas/me' $a $null $blocked | Out-Null
+        Invoke-ApiCheck POST "$storePath/ativar" $admin $null 200 | Out-Null
+        Invoke-ApiCheck GET '/contas/me' $member $null 200 | Out-Null
+    }
+    Invoke-ApiCheck POST "$storePath/excluir" $admin $null 200 | Out-Null
+    Invoke-ApiCheck GET '/contas/me' $member $null 401 | Out-Null
+    Invoke-ApiCheck POST "$storePath/ativar" $admin $null 404 | Out-Null
     Write-Output 'API verificada com sucesso.'
 } finally {
     $client.Dispose()
